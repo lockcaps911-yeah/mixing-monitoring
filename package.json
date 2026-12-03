@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test --test-reporter=tap tests/kepserver.test.ts",
+    "test": "node --import tsx --test --test-reporter=tap tests/kepserver.test.ts tests/exportPdf.test.ts tests/retention.test.ts",
     "sim": "tsx --env-file=.env.local scripts/simulator-line3.ts",
     "sim:line4": "tsx --env-file=.env.local scripts/simulator.ts",
     "sim:m2": "tsx --env-file=.env.local scripts/simulator-m2.ts",
@@ -26,6 +26,7 @@
     "jspdf-autotable": "^5.0.8",
     "next": "16.3.6",
     "node-opcua": "^2.187.9",
+    "pdfjs-dist": "^5.4.624",
     "pg": "^8.23.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"

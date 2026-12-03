@@ -10,7 +10,7 @@ const RANGE_MS: Record<string, number | null> = { day: DAY, week: 7 * DAY, month
 const pick = <T extends string>(v: string | null, ok: readonly T[], def: T): T => (ok.includes(v as T) ? (v as T) : def);
 
 // GET /api/alarms/line4/mixingL4?status=all|active|cleared&range=day|week|month|all&severity=all|critical|alarm
-//                                 &q=PLS&page=1&limit=20&format=csv
+//                                 &q=PLS&page=1&limit=20&format=csv|pdf
 export async function GET(req: Request, ctx: { params: Promise<{ line: string; machine: string }> }) {
   try {
     const { line } = await ctx.params;
@@ -26,7 +26,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ line: string; m
   const range = pick(q.get('range'), ['day', 'week', 'month', 'all'] as const, 'week');
   const search = /^[\w-]{1,40}$/.test(q.get('q') ?? '') ? (q.get('q') as string) : '';
   const csv = q.get('format') === 'csv';
-  const limit = csv ? 5000 : Math.min(Math.max(Number(q.get('limit')) || 20, 1), 100);
+  const pdf = q.get('format') === 'pdf';
+  const limit = csv || pdf ? 5000 : Math.min(Math.max(Number(q.get('limit')) || 20, 1), 100);
   const page = Math.max(Number(q.get('page')) || 1, 1);
   const from = new Date(RANGE_MS[range] === null ? 0 : Date.now() - (RANGE_MS[range] as number));
 
@@ -66,6 +67,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ line: string; m
     }
     return new Response('\uFEFF' + lines.join('\n'), {
       headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="riwayat-alarm-${machine}.csv"` },
+    });
+  }
+
+  if (pdf) {
+    return NextResponse.json({
+      rows,
+      total: Number(list.rows[0]?.total ?? 0),
     });
   }
 

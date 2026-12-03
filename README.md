@@ -405,6 +405,41 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
+## UI theme
+
+The dashboard defaults to light mode. Users can switch between light and dark
+mode from the sidebar; the preference is stored in browser `localStorage` under
+`mixing-monitor-theme` and restored before the page hydrates.
+
+## PDF reports
+
+History data and alarm reports are generated as portrait A4 PDFs with repeated
+table headers, wrapped cells, and page numbers. The in-app preview renders each
+page vertically with spacing; use its download button to save the PDF.
+
+## Data retention
+
+The daily Vercel Cron at 03:17 UTC calls `/api/maintenance/retention`. Configure
+`CRON_SECRET` in the deployment environment; the endpoint requires it as a
+Bearer token and uses a PostgreSQL advisory lock to prevent overlapping runs.
+Expired rows are deleted in batches of 1,000, using
+`CURRENT_TIMESTAMP - INTERVAL '12 months'`.
+
+Historical tables included:
+
+- `parameter_readings` by `recorded_at`
+- Cleared `log_alarm` rows by `triggered_at` (active alarms are retained)
+- `app_audit_logs` by `created_at`
+- `app_login_attempts` by `attempted_at`
+- Expired `app_sessions` by `created_at`
+
+Current-state and master data—including `valve_current_states`, `machines`,
+`parameters`, `valves`, production-line configuration, users, roles, and
+permissions—are excluded. The four concurrent-index migrations are separate
+single-statement files (`010`–`013`) so the existing migration runner can apply
+them outside an explicit transaction. Review pending migrations before running
+`npm run db:migrate all`; do not test retention against production data.
+
 ## Deploy on Vercel
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.

@@ -10,6 +10,7 @@ import {
   TYPE_UNIT,
 } from '@/lib/classify';
 import { line3SensorDisplayName } from '@/lib/mimic/line3TankTags';
+import PdfPreviewDialog from '@/components/PdfPreviewDialog';
 
 export type ParamMeta = {
   tag: string;
@@ -170,6 +171,7 @@ export default function RiwayatData({
   const [error, setError] = useState<string | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<{ blob: Blob; filename: string } | null>(null);
 
   const syncTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -429,14 +431,14 @@ export default function RiwayatData({
     setExportingPdf(true);
     setPdfError(null);
     try {
-      const { exportHistoryPdf } = await import('@/lib/exportPdf');
+      const { generateHistoryPdfBlob } = await import('@/lib/exportPdf');
       const presetItem = TIME_PRESETS.find((p) => p.key === preset);
       const presetLabel =
         preset === 'custom'
           ? `Kustom (${customFrom || '–'} s/d ${customTo || '–'})`
           : (presetItem?.label ?? 'Hari Ini (00:00 - Sekarang)');
 
-      await exportHistoryPdf({
+      setPdfPreview(generateHistoryPdfBlob({
         unitDisplayName,
         lineLabel,
         paramLabel,
@@ -447,7 +449,7 @@ export default function RiwayatData({
         rows,
         boundMin,
         boundMax,
-      });
+      }));
     } catch (err) {
       console.error('Export PDF error:', err);
       setPdfError('Export PDF gagal. Silakan coba lagi.');
@@ -544,7 +546,7 @@ export default function RiwayatData({
               className="rw-btn-pdf"
               onClick={handleDownloadPdf}
               disabled={exportingPdf}
-              title="Download laporan riwayat data dalam format PDF profesional"
+              title="Lihat laporan riwayat data dalam pratinjau PDF"
             >
               {exportingPdf ? (
                 <>
@@ -561,7 +563,7 @@ export default function RiwayatData({
                     <path d="M9 13v-2a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H9" />
                     <path d="M15 15h-2v-5h2" />
                   </svg>
-                  <span>Download PDF</span>
+                  <span>Lihat PDF</span>
                 </>
               )}
             </button>
@@ -800,6 +802,13 @@ export default function RiwayatData({
           )}
         </section>
       </main>
+      {pdfPreview && (
+        <PdfPreviewDialog
+          blob={pdfPreview.blob}
+          filename={pdfPreview.filename}
+          onClose={() => setPdfPreview(null)}
+        />
+      )}
     </div>
   );
 }

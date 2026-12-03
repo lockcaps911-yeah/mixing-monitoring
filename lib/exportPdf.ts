@@ -17,266 +17,337 @@ export type PdfExportOptions = {
   exportTime?: Date;
 };
 
-function formatDateTimeIndo(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const months = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-  ];
-  const date = pad(d.getDate());
-  const month = months[d.getMonth()];
-  const year = d.getFullYear();
-  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  return `${date} ${month} ${year}, ${time} WIB`;
+export type AlarmPdfRow = {
+  tag: string;
+  description: string | null;
+  severity: 'critical' | 'alarm';
+  triggeredAt: string;
+  clearedAt: string | null;
+};
+
+export type AlarmPdfExportOptions = {
+  lineLabel: string;
+  machine: string;
+  statusLabel: string;
+  rangeLabel: string;
+  severityLabel: string;
+  rows: AlarmPdfRow[];
+  exportTime?: Date;
+};
+
+const MARGIN = 14;
+const FOOTER_SPACE = 17;
+
+function formatReportTime(date: Date, includeSeconds = true): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(includeSeconds ? { second: '2-digit' } : {}),
+    hourCycle: 'h23',
+  }).format(date);
 }
 
-function formatRowTime(iso: string): string {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+function formatReportDateTime(date: Date): string {
+  return `${formatReportTime(date)} WIB`;
+}
+
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat('id-ID', { maximumSignificantDigits: 15 }).format(value);
+}
+
+function cleanFilename(value: string): string {
+  return value.trim().replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'laporan';
+}
+
+function filenameTimestamp(date: Date): string {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date).replace(/\D/g, '');
+}
+
+function createReportDocument(title: string, metadata: [string, string][]) {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  doc.setDisplayMode('fullwidth', 'continuous');
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const contentWidth = pageWidth - MARGIN * 2;
+
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, pageWidth, 4, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.setTextColor(15, 23, 42);
+  doc.text('SATORIA MIXING MONITOR', MARGIN, 14);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text('SISTEM MONITORING OPERASIONAL MESIN MIXING', MARGIN, 19);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15, 23, 42);
+  doc.text(title, MARGIN, 28, { maxWidth: contentWidth });
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.35);
+  doc.line(MARGIN, 32, pageWidth - MARGIN, 32);
+
+  const gap = 8;
+  const cellWidth = (contentWidth - gap) / 2;
+  const labelWidth = 28;
+  const valueWidth = cellWidth - labelWidth - 8;
+  const rows = Array.from({ length: Math.ceil(metadata.length / 2) }, (_, index) => {
+    const cells = metadata.slice(index * 2, index * 2 + 2).map(([label, value]) => ({
+      label,
+      lines: doc.splitTextToSize(value, valueWidth) as string[],
+    }));
+    return {
+      cells,
+      height: Math.max(13, ...cells.map((cell) => 7 + cell.lines.length * 3.7)),
+    };
+  });
+  const boxY = 35;
+  const boxHeight = rows.reduce((height, row) => height + row.height, 4);
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.25);
+  doc.roundedRect(MARGIN, boxY, contentWidth, boxHeight, 2, 2, 'FD');
+
+  let rowY = boxY + 2;
+  for (const row of rows) {
+    row.cells.forEach((cell, cellIndex) => {
+      const cellX = MARGIN + 4 + cellIndex * (cellWidth + gap);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7);
+      doc.setTextColor(71, 85, 105);
+      doc.text(cell.label, cellX, rowY + 4);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(15, 23, 42);
+      doc.text(cell.lines, cellX + labelWidth, rowY + 4);
+    });
+    rowY += row.height;
+  }
+
+  doc.setProperties({ title, subject: 'Laporan operasional Satoria Mixing Monitor' });
+  return { doc, tableStartY: boxY + boxHeight + 5 };
+}
+
+function addReportFooter(doc: jsPDF, title: string, exportTime: Date): void {
+  const totalPages = doc.getNumberOfPages();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  for (let page = 1; page <= totalPages; page++) {
+    doc.setPage(page);
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.25);
+    doc.line(MARGIN, pageHeight - 12, pageWidth - MARGIN, pageHeight - 12);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(100, 116, 139);
+    doc.text(title, MARGIN, pageHeight - 7);
+    const dateText = `Dicetak ${formatReportDateTime(exportTime)}`;
+    doc.text(dateText, pageWidth - MARGIN, pageHeight - 7, { align: 'right' });
+    const pageText = `${page} / ${totalPages}`;
+    doc.setFont('helvetica', 'bold');
+    doc.text(pageText, pageWidth / 2, pageHeight - 7, { align: 'center' });
+  }
+}
+
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function generateHistoryPdfBlob(options: PdfExportOptions): { blob: Blob; filename: string } {
-  const {
-    unitDisplayName,
-    lineLabel,
-    paramLabel,
-    paramTag,
-    unit,
-    setpointText,
-    presetLabel,
-    rows,
-    boundMin,
-    boundMax,
-    exportTime = new Date(),
-  } = options;
+  const exportTime = options.exportTime ?? new Date();
+  const { doc, tableStartY } = createReportDocument('LAPORAN RIWAYAT DATA OPERASIONAL', [
+    ['Mesin / Unit', `${options.unitDisplayName} (${options.lineLabel})`],
+    ['Periode', options.presetLabel],
+    ['Parameter', `${options.paramLabel} (${options.paramTag})`],
+    ['Diekspor', formatReportDateTime(exportTime)],
+    ['Target SP', options.setpointText],
+    ['Total Data', `${options.rows.length} catatan telemetri`],
+  ]);
 
-  // Orientasi Portrait A4 (210 x 297 mm)
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
+  const body = options.rows.map((row, index) => {
+    const outOfBounds =
+      (options.boundMin !== null && row.value < options.boundMin) ||
+      (options.boundMax !== null && row.value > options.boundMax);
+    const status = options.boundMin === null && options.boundMax === null
+      ? 'RAW'
+      : outOfBounds
+        ? 'DI LUAR BATAS'
+        : 'NORMAL';
+    return [
+      String(index + 1),
+      formatReportTime(new Date(row.ts)),
+      options.unitDisplayName,
+      options.paramLabel,
+      formatNumber(row.value),
+      options.unit,
+      status,
+    ];
   });
 
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const marginX = 14;
-
-  // 1. Header Instansi / Sistem
-  doc.setFillColor(15, 23, 42); // Navy/Slate-900
-  doc.rect(0, 0, pageWidth, 5, 'F'); // Top accent bar
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
-  doc.setTextColor(15, 23, 42);
-  doc.text('SATORIA MIXING MONITOR', marginX, 16);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text('SISTEM MONITORING OPERASIONAL MESIN MIXING • AUDIT & QA LOGGING', marginX, 21);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.setTextColor(15, 23, 42);
-  doc.text('LAPORAN RIWAYAT DATA OPERASIONAL', marginX, 30);
-
-  // Garis pemisah header
-  doc.setDrawColor(226, 232, 240);
-  doc.setLineWidth(0.5);
-  doc.line(marginX, 34, pageWidth - marginX, 34);
-
-  // 2. Metadata Information Card
-  const boxY = 37;
-  const boxHeight = 31;
-  doc.setFillColor(248, 250, 252); // Soft gray background
-  doc.setDrawColor(203, 213, 225);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(marginX, boxY, pageWidth - marginX * 2, boxHeight, 2, 2, 'FD');
-
-  const col1X = marginX + 4;
-  const col1ValX = col1X + 28;
-  const col2X = marginX + (pageWidth - marginX * 2) / 2 + 2;
-  const col2ValX = col2X + 28;
-
-  doc.setFontSize(8.5);
-
-  // Baris 1: Mesin & Periode
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(71, 85, 105);
-  doc.text('Mesin / Unit', col1X, boxY + 7);
-  doc.text(':', col1ValX - 3, boxY + 7);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-  doc.text(`${unitDisplayName} (${lineLabel})`, col1ValX, boxY + 7);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(71, 85, 105);
-  doc.text('Periode', col2X, boxY + 7);
-  doc.text(':', col2ValX - 3, boxY + 7);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(15, 23, 42);
-  doc.text(presetLabel, col2ValX, boxY + 7);
-
-  // Baris 2: Parameter & Diekspor
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(71, 85, 105);
-  doc.text('Parameter', col1X, boxY + 14);
-  doc.text(':', col1ValX - 3, boxY + 14);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(15, 23, 42);
-  doc.text(`${paramLabel} (${paramTag})`, col1ValX, boxY + 14);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(71, 85, 105);
-  doc.text('Diekspor', col2X, boxY + 14);
-  doc.text(':', col2ValX - 3, boxY + 14);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(15, 23, 42);
-  doc.text(formatDateTimeIndo(exportTime), col2ValX, boxY + 14);
-
-  // Baris 3: Target SP & Total Data
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(71, 85, 105);
-  doc.text('Target SP', col1X, boxY + 21);
-  doc.text(':', col1ValX - 3, boxY + 21);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(15, 23, 42);
-  doc.text(setpointText, col1ValX, boxY + 21);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(71, 85, 105);
-  doc.text('Total Data', col2X, boxY + 21);
-  doc.text(':', col2ValX - 3, boxY + 21);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(15, 23, 42);
-  doc.text(`${rows.length} catatan telemetri`, col2ValX, boxY + 21);
-
-  // 3. Tabel Data Riwayat
-  const tableHeaders = ['NO', 'WAKTU', 'MESIN', 'PARAMETER', 'NILAI', 'SATUAN', 'STATUS'];
-
-  const tableBody = rows.length === 0
-    ? [
-        [
-          {
-            content: 'Tidak ada data telemetri tercatat untuk filter ini pada rentang waktu yang dipilih.',
-            colSpan: 7,
-            styles: { halign: 'center', fontStyle: 'italic', textColor: [100, 116, 139] },
-          },
-        ],
-      ]
-    : rows.map((r, i) => {
-        const valNum = r.value;
-        const valFormatted = String(r.value);
-        const isOutOfBound =
-          (boundMin !== null && valNum < boundMin) ||
-          (boundMax !== null && valNum > boundMax);
-        const statusText =
-          boundMin === null && boundMax === null ? 'RAW' : isOutOfBound ? 'DI LUAR BATAS' : 'NORMAL';
-
-        return [
-          String(i + 1),
-          formatRowTime(r.ts),
-          unitDisplayName,
-          paramLabel,
-          valFormatted,
-          unit,
-          statusText,
-        ];
-      });
-
   autoTable(doc, {
-    startY: boxY + boxHeight + 6,
-    margin: { left: marginX, right: marginX, bottom: 18 },
-    head: [tableHeaders],
-    body: tableBody as never,
+    startY: tableStartY,
+    margin: { left: MARGIN, right: MARGIN, bottom: FOOTER_SPACE },
+    head: [['NO', 'WAKTU (WIB)', 'MESIN', 'PARAMETER', 'NILAI', 'SATUAN', 'STATUS']],
+    showHead: 'everyPage',
+    body: body.length > 0
+      ? body
+      : [[{
+          content: 'Tidak ada data telemetri pada rentang waktu yang dipilih.',
+          colSpan: 7,
+          styles: { halign: 'center', fontStyle: 'italic', textColor: [100, 116, 139] },
+        }]],
     theme: 'grid',
     styles: {
       font: 'helvetica',
       fontSize: 8,
-      cellPadding: 2.2,
+      cellPadding: 2,
       textColor: [30, 41, 59],
       lineColor: [226, 232, 240],
       lineWidth: 0.2,
       valign: 'middle',
+      overflow: 'linebreak',
     },
     headStyles: {
-      fillColor: [15, 23, 42], // Slate-900
+      fillColor: [15, 23, 42],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
       fontSize: 8,
       halign: 'center',
     },
-    alternateRowStyles: {
-      fillColor: [248, 250, 252],
-    },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
     columnStyles: {
-      0: { cellWidth: 10, halign: 'center' },
-      1: { cellWidth: 38, halign: 'center' },
-      2: { cellWidth: 24, halign: 'center', fontStyle: 'bold' },
-      3: { cellWidth: 44, halign: 'left' },
-      4: { cellWidth: 22, halign: 'right', fontStyle: 'bold' },
-      5: { cellWidth: 18, halign: 'center' },
-      6: { cellWidth: 26, halign: 'center' },
+      0: { minCellWidth: 8, halign: 'center' },
+      1: { minCellWidth: 24, halign: 'center' },
+      2: { minCellWidth: 20, halign: 'center' },
+      3: { minCellWidth: 34 },
+      4: { minCellWidth: 16, halign: 'right', fontStyle: 'bold' },
+      5: { minCellWidth: 12, halign: 'center' },
+      6: { minCellWidth: 24, halign: 'center' },
     },
+    rowPageBreak: 'avoid',
     didParseCell: (data) => {
-      if (data.section === 'body' && data.column.index === 6 && rows.length > 0) {
-        const rawText = String(data.cell.raw);
-        if (rawText === 'NORMAL') {
-          data.cell.styles.fillColor = [220, 252, 231]; // Soft Green
-          data.cell.styles.textColor = [22, 101, 52]; // Dark Green
-          data.cell.styles.fontStyle = 'bold';
-        } else if (rawText === 'DI LUAR BATAS') {
-          data.cell.styles.fillColor = [254, 226, 226]; // Soft Red
-          data.cell.styles.textColor = [153, 27, 27]; // Dark Red
-          data.cell.styles.fontStyle = 'bold';
-        }
+      if (data.section !== 'body' || data.column.index !== 6 || body.length === 0) return;
+      const status = String(data.cell.raw);
+      if (status === 'NORMAL') {
+        data.cell.styles.fillColor = [220, 252, 231];
+        data.cell.styles.textColor = [22, 101, 52];
+        data.cell.styles.fontStyle = 'bold';
+      } else if (status === 'DI LUAR BATAS') {
+        data.cell.styles.fillColor = [254, 226, 226];
+        data.cell.styles.textColor = [153, 27, 27];
+        data.cell.styles.fontStyle = 'bold';
       }
     },
   });
 
-  // Footer pada setiap halaman dengan total halaman yang akurat
-  const totalPages = doc.getNumberOfPages();
-  for (let i = 1; i <= totalPages; i++) {
-    doc.setPage(i);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(148, 163, 184);
+  addReportFooter(doc, 'Riwayat Data Operasional', exportTime);
+  const filename = `Riwayat_Data_${cleanFilename(options.unitDisplayName)}_${cleanFilename(options.paramTag)}_${filenameTimestamp(exportTime)}.pdf`;
+  return { blob: doc.output('blob'), filename };
+}
 
-    // Footer kiri: Nama sistem & status kerahasiaan
-    doc.text(
-      'Satoria Mixing Monitor — Dokumen operasional resmi untuk keperluan audit & integritas batch.',
-      marginX,
-      pageHeight - 8,
-    );
+function formatDuration(startedAt: string, endedAt: string | null): string {
+  if (!endedAt) return 'Aktif';
+  const seconds = Math.max(0, Math.round((Date.parse(endedAt) - Date.parse(startedAt)) / 1000));
+  if (seconds < 60) return `${seconds} dtk`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} mnt ${seconds % 60} dtk`;
+  if (seconds < 86_400) return `${Math.floor(seconds / 3600)} j ${Math.floor((seconds % 3600) / 60)} mnt`;
+  return `${Math.floor(seconds / 86_400)} hari ${Math.floor((seconds % 86_400) / 3600)} j`;
+}
 
-    // Footer kanan: Nomor halaman
-    const pageInfo = `Halaman ${i} dari ${totalPages}`;
-    doc.text(pageInfo, pageWidth - marginX - doc.getTextWidth(pageInfo), pageHeight - 8);
+export function generateAlarmHistoryPdfBlob(options: AlarmPdfExportOptions): { blob: Blob; filename: string } {
+  const exportTime = options.exportTime ?? new Date();
+  const { doc, tableStartY } = createReportDocument('LAPORAN RIWAYAT ALARM', [
+    ['Mesin / Line', `${options.machine} (${options.lineLabel})`],
+    ['Status', options.statusLabel],
+    ['Tingkat', options.severityLabel],
+    ['Rentang', options.rangeLabel],
+    ['Diekspor', formatReportDateTime(exportTime)],
+    ['Total Data', `${options.rows.length} kejadian`],
+  ]);
 
-    // Garis batas footer
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.3);
-    doc.line(marginX, pageHeight - 12, pageWidth - marginX, pageHeight - 12);
-  }
+  const body = options.rows.map((row, index) => [
+    String(index + 1),
+    formatReportTime(new Date(row.triggeredAt)),
+    row.tag,
+    row.description ?? '–',
+    row.severity === 'critical' ? 'E-Stop' : 'Gangguan',
+    row.clearedAt ? formatReportTime(new Date(row.clearedAt)) : '–',
+    formatDuration(row.triggeredAt, row.clearedAt),
+  ]);
 
-  const cleanUnit = unitDisplayName.replace(/\s+/g, '_');
-  const cleanTag = paramTag.replace(/\s+/g, '_');
-  const dateStr = exportTime.toISOString().slice(0, 10);
-  const filename = `Riwayat_Data_${cleanUnit}_${cleanTag}_${dateStr}.pdf`;
+  autoTable(doc, {
+    startY: tableStartY,
+    margin: { left: MARGIN, right: MARGIN, bottom: FOOTER_SPACE },
+    head: [['NO', 'MULAI (WIB)', 'TAG', 'KETERANGAN', 'TINGKAT', 'SELESAI (WIB)', 'DURASI']],
+    showHead: 'everyPage',
+    body: body.length > 0
+      ? body
+      : [[{
+          content: 'Tidak ada alarm pada filter dan rentang waktu yang dipilih.',
+          colSpan: 7,
+          styles: { halign: 'center', fontStyle: 'italic', textColor: [100, 116, 139] },
+        }]],
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 8,
+      cellPadding: 2,
+      textColor: [30, 41, 59],
+      lineColor: [226, 232, 240],
+      lineWidth: 0.2,
+      valign: 'middle',
+      overflow: 'linebreak',
+    },
+    headStyles: {
+      fillColor: [15, 23, 42],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 8,
+      halign: 'center',
+    },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: {
+      0: { minCellWidth: 8, halign: 'center' },
+      1: { minCellWidth: 24, halign: 'center' },
+      2: { minCellWidth: 16 },
+      3: { minCellWidth: 50 },
+      4: { minCellWidth: 18, halign: 'center' },
+      5: { minCellWidth: 24, halign: 'center' },
+      6: { minCellWidth: 18, halign: 'center' },
+    },
+    rowPageBreak: 'avoid',
+  });
 
-  const blob = doc.output('blob');
-  return { blob, filename };
+  addReportFooter(doc, 'Riwayat Alarm', exportTime);
+  const filename = `Riwayat_Alarm_${cleanFilename(options.machine)}_${filenameTimestamp(exportTime)}.pdf`;
+  return { blob: doc.output('blob'), filename };
 }
 
 export async function exportHistoryPdf(options: PdfExportOptions): Promise<void> {
   const { blob, filename } = generateHistoryPdfBlob(options);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, filename);
+}
+
+export async function exportAlarmHistoryPdf(options: AlarmPdfExportOptions): Promise<void> {
+  const { blob, filename } = generateAlarmHistoryPdfBlob(options);
+  downloadBlob(blob, filename);
 }

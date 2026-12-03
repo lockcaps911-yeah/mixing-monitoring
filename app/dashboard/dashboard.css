@@ -1640,3 +1640,193 @@
   }
 
 }
+:root[data-theme="dark"] .sc-root {
+  --bg: #111a22;
+  --card: #1b2731;
+  --ink: #e5edf3;
+  --muted: #a4b1bc;
+  --line: #344553;
+  --soft: #25333e;
+  --primary: #315f7d;
+  --ok: #54c783;
+  --ok-bg: #193b2b;
+  --bad: #ff8981;
+  --bad-bg: #462b2e;
+  --warn: #f0b65d;
+  --warn-bg: #443722;
+  --off: #9aaab5;
+  --panel: #17232c;
+  --s1: #54c783;
+  --s2: #f0a36e;
+  --s3: #65b5e8;
+  --s4: #b69be5;
+  --s5: #ef829c;
+  --s6: #dfc66d;
+}
+
+:root[data-theme="dark"] .sc-root .alarm li,
+:root[data-theme="dark"] .sc-root .lchip,
+:root[data-theme="dark"] .sc-root .loading,
+:root[data-theme="dark"] .sc-root .sc-user-panel button {
+  background: #25333e;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+:root[data-theme="dark"] .sc-root .rw-root {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .sc-root .rw-top-head,
+:root[data-theme="dark"] .sc-root .rw-card {
+  background: var(--card);
+  border-color: var(--line);
+}
+
+:root[data-theme="dark"] .sc-root .rw-mesin-box,
+:root[data-theme="dark"] .sc-root .rw-pill-update,
+:root[data-theme="dark"] .sc-root .rw-input-select,
+:root[data-theme="dark"] .sc-root .rw-date-input,
+:root[data-theme="dark"] .sc-root .rw-icon-btn,
+:root[data-theme="dark"] .sc-root .rw-btn-csv {
+  background: #25333e;
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.sc-root .csv {
+  font-family: inherit;
+  font-size: 0.85rem;
+  border: 0;
+  cursor: pointer;
+}
+
+.sc-root .csv:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+:root[data-theme="dark"] .sc-root .rw-table-card-head,
+:root[data-theme="dark"] .sc-root .rw-data-table thead th,
+:root[data-theme="dark"] .sc-root .rw-data-table tbody tr {
+  border-color: var(--line);
+}
+
+:root[data-theme="dark"] .sc-root .rw-data-table tbody tr:hover,
+:root[data-theme="dark"] .sc-root .rw-input-select:hover,
+:root[data-theme="dark"] .sc-root .rw-btn-csv:hover {
+  background: #25333e;
+}
+
+:root[data-theme="dark"] .sc-root .rw-data-table tbody tr[data-status="danger"] {
+  background: #38282c;
+}
+
+:root[data-theme="dark"] .sc-root .rw-data-table tbody tr[data-status="danger"]:hover {
+  background: #482d32;
+}
+
+:root[data-theme="dark"] .sc-root .rw-root :is(
+  .rw-mixing-title, .rw-mesin-select, .rw-table-icon, .rw-table-h2,
+  .rw-table-setpoint strong, .rw-col-time, .rw-col-machine, .rw-col-param,
+  .rw-col-val, .rw-btn-csv, .rw-time-text
+) {
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .sc-root .rw-root :is(
+  .rw-mesin-label, .rw-pill-update, .rw-filter-head-label, .rw-filter-label,
+  .rw-custom-field label, .rw-table-setpoint, .rw-col-unit, .rw-date-text,
+  .rw-badge-sync, .rw-table-empty
+) {
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .sc-root .rw-root .rw-input-select:focus {
+  background: #1b2731;
+}
+
+:root[data-theme="dark"] .sc-root .rw-filter-sync-status {
+  color: #54c783;
+}
+
+:root[data-theme="dark"] .sc-root .rw-table-error {
+  color: var(--bad);
+}
+
+:root[data-theme="dark"] .sc-root .sc-user-panel small,
+:root[data-theme="dark"] .sc-root .users-header .users-eyebrow {
+  color: #8db9ed;
+}
+
+:root[data-theme="dark"] .sc-root .users-page {
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .sc-root .users-panel {
+  background: var(--card);
+  border-color: var(--line);
+}
+
+:root[data-theme="dark"] .sc-root .users-primary,
+:root[data-theme="dark"] .sc-root .users-search button {
+  background: #315f7d;
+}
+
+:root[data-theme="dark"] .sc-root .users-actions .users-delete {
+  color: #ff8981;
+}
+
+:root[data-theme="dark"] .sc-root .users-header p,
+:root[data-theme="dark"] .sc-root .users-search label,
+:root[data-theme="dark"] .sc-root .users-form > label,
+:root[data-theme="dark"] .sc-root .users-pagination,
+:root[data-theme="dark"] .sc-root .users-empty,
+:root[data-theme="dark"] .sc-root .users-table th {
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .sc-root .users-search input,
+:root[data-theme="dark"] .sc-root .users-search select,
+:root[data-theme="dark"] .sc-root .users-form input,
+:root[data-theme="dark"] .sc-root .users-form select,
+:root[data-theme="dark"] .sc-root .users-actions button,
+:root[data-theme="dark"] .sc-root .users-pagination button,
+:root[data-theme="dark"] .sc-root .users-form-actions > button:not(.users-primary) {
+  background: #131e27;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+:root[data-theme="dark"] .sc-root .users-table th,
+:root[data-theme="dark"] .sc-root .users-table td {
+  border-color: var(--line);
+}
+
+:root[data-theme="dark"] .sc-root .users-badge {
+  background: #2b3944;
+  color: #d3dde5;
+}
+
+:root[data-theme="dark"] .sc-root .users-badge-admin {
+  background: #253d5b;
+  color: #b9d6ff;
+}
+
+.sc-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+.sc-side.is-collapsed .sc-theme-toggle span {
+  display: none;
+}
+
+@media (max-width: 63.9375rem) {
+  .sc-side.is-collapsed .sc-theme-toggle span {
+    display: initial;
+  }
+}

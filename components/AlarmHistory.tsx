@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { line3SensorDisplayName } from '@/lib/mimic/line3TankTags';
+import PdfPreviewDialog from '@/components/PdfPreviewDialog';
 
 type Row = { id: string; tag: string; description: string | null; severity: 'critical' | 'alarm'; triggeredAt: string; clearedAt: string | null };
 type Resp = {
@@ -36,6 +37,9 @@ export default function AlarmHistory({ line, machine }: { line: string; machine:
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [now, setNow] = useState<number | null>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<{ blob: Blob; filename: string } | null>(null);
 
   useEffect(() => {
     const initial = setTimeout(() => setNow(Date.now()), 0);
@@ -44,6 +48,38 @@ export default function AlarmHistory({ line, machine }: { line: string; machine:
   }, []);
 
   const qs = `status=${status}&range=${range}&severity=${sev}&q=${encodeURIComponent(q.trim())}`;
+
+  async function handleDownloadPdf() {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    setPdfError(null);
+    try {
+      const params = new URLSearchParams(qs);
+      params.set('format', 'pdf');
+      params.set('limit', '5000');
+      params.set('page', '1');
+      const response = await fetch(`/api/alarms/${line}/${machine}?${params.toString()}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const report: { rows: Row[]; total: number } = await response.json();
+      if (report.total > report.rows.length) {
+        throw new Error('Laporan melebihi batas 5.000 kejadian. Persempit rentang atau filter alarm.');
+      }
+      const { generateAlarmHistoryPdfBlob } = await import('@/lib/exportPdf');
+      setPdfPreview(generateAlarmHistoryPdfBlob({
+        lineLabel: line.replace(/^line(\d+)/i, 'LINE $1').toUpperCase(),
+        machine,
+        statusLabel: STATUS.find(([key]) => key === status)?.[1] ?? 'Semua',
+        rangeLabel: RANGE.find(([key]) => key === range)?.[1] ?? '7 Hari',
+        severityLabel: SEV.find(([key]) => key === sev)?.[1] ?? 'Semua',
+        rows: report.rows,
+      }));
+    } catch (error) {
+      console.error('Alarm PDF export failed', error);
+      setPdfError(error instanceof Error ? error.message : 'Export PDF gagal. Silakan coba lagi.');
+    } finally {
+      setExportingPdf(false);
+    }
+  }
 
   useEffect(() => {
     let alive = true;
@@ -111,7 +147,11 @@ export default function AlarmHistory({ line, machine }: { line: string; machine:
               <input className="finput" value={q} placeholder="mis. P1001FLT" onChange={(e) => resetPage(setQ)(e.target.value)} />
             </label>
             <a className="csv" href={`/api/alarms/${line}/${machine}?${qs}&format=csv`}>Unduh CSV</a>
+            <button type="button" className="csv" onClick={handleDownloadPdf} disabled={exportingPdf}>
+              {exportingPdf ? 'Menyiapkan PDF…' : 'Lihat PDF'}
+            </button>
           </div>
+          {pdfError && <p className="errtext" role="alert">{pdfError}</p>}
         </section>
 
         {data && data.top.length > 0 && (
@@ -166,6 +206,13 @@ export default function AlarmHistory({ line, machine }: { line: string; machine:
           )}
         </section>
       </main>
+      {pdfPreview && (
+        <PdfPreviewDialog
+          blob={pdfPreview.blob}
+          filename={pdfPreview.filename}
+          onClose={() => setPdfPreview(null)}
+        />
+      )}
     </>
   );
 }

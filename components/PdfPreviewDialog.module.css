@@ -1,0 +1,185 @@
+.backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgb(15 23 42 / 72%);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, 100%);
+  height: min(94vh, 1050px);
+  overflow: hidden;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  background: #e8edf3;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 35%);
+}
+
+.toolbar {
+  z-index: 1;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 68px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #334155;
+  background: #17212b;
+  color: #f8fafc;
+}
+
+.heading h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.heading p {
+  margin: 4px 0 0;
+  color: #b7c3cf;
+  font-size: .8rem;
+}
+
+.actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.downloadButton,
+.closeButton {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #64748b;
+  border-radius: 7px;
+  background: transparent;
+  color: #f8fafc;
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.downloadButton {
+  border-color: #3b82a0;
+  background: #315f7d;
+}
+
+.downloadButton:hover,
+.closeButton:hover {
+  filter: brightness(1.12);
+}
+
+.scrollArea {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 26px 20px 36px;
+  scrollbar-gutter: stable;
+}
+
+.pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  width: 100%;
+}
+
+.page {
+  position: relative;
+  width: min(100%, 840px);
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 5px 22px rgb(15 23 42 / 24%);
+}
+
+.canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: #fff;
+}
+
+.message,
+.error {
+  margin: 36px auto;
+  color: #334155;
+  text-align: center;
+}
+
+.error,
+.pageError {
+  color: #b42318;
+}
+
+.pageError {
+  position: absolute;
+  inset: 50% 20px auto;
+  margin: 0;
+  text-align: center;
+}
+
+:global(:root[data-theme="dark"]) .dialog {
+  border-color: #465867;
+  background: #202c35;
+}
+
+:global(:root[data-theme="dark"]) .scrollArea {
+  background: #202c35;
+}
+
+:global(:root[data-theme="dark"]) .message {
+  color: #d3dde5;
+}
+
+@media (max-width: 640px) {
+  .backdrop {
+    padding: 0;
+  }
+
+  .dialog {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .toolbar {
+    gap: 8px;
+    min-height: 60px;
+    padding: 10px 12px;
+  }
+
+  .heading h2 {
+    font-size: .9rem;
+  }
+
+  .heading p {
+    font-size: .72rem;
+  }
+
+  .downloadButton,
+  .closeButton {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: .78rem;
+  }
+
+  .scrollArea {
+    padding: 16px 10px 24px;
+  }
+
+  .pages {
+    gap: 20px;
+  }
+}

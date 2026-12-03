@@ -7,6 +7,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #111a22;
+  --foreground: #e5edf3;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -49,3 +55,29 @@ body {
 .auth-card button { min-height: 44px; margin-top: .6rem; border: 0; border-radius: 6px; background: #1f2937; color: white; font-weight: 700; cursor: pointer; }
 .auth-card button:disabled { cursor: wait; opacity: .65; }
 .auth-error { margin: .2rem 0 0; color: #b42318; font-size: .85rem; }
+
+:root[data-theme="dark"] .auth-screen {
+  background: #111a22;
+  color: #e5edf3;
+}
+
+:root[data-theme="dark"] .auth-card {
+  background: #1b2731;
+  border-color: #344553;
+  box-shadow: 0 12px 35px #00000038;
+}
+
+:root[data-theme="dark"] .auth-brand-mark,
+:root[data-theme="dark"] .auth-card button {
+  background: #315f7d;
+}
+
+:root[data-theme="dark"] .auth-brand p {
+  color: #a4b1bc;
+}
+
+:root[data-theme="dark"] .auth-card input {
+  color: #e5edf3;
+  background: #131e27;
+  border-color: #465867;
+}
